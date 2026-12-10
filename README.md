@@ -66,13 +66,13 @@ npm start
 | --- | --- | --- |
 | CI | `.github/workflows/ci.yml` | push и pull request в `main` |
 | Deploy | `.github/workflows/deploy.yml` | push в `main` и вручную (`workflow_dispatch`) |
-| Deploy VDS | `.github/workflows/deploy-vds.yml` | push в `main` и вручную (`workflow_dispatch`) |
+| Deploy Contabo | `.github/workflows/deploy-vds.yml` | push в `main` и вручную (`workflow_dispatch`) |
 
 CI проверяет наличие обязательных файлов, валидность `sitemap.xml`, сборку для GitHub Pages и отсутствие случайно закоммиченных секретов.
 
 Deploy собирает каталог `dist/` и публикует превью на GitHub Pages. Дополнительные секреты не нужны; отправка форм в этом превью выключена.
 
-Deploy VDS запускает проверки, передаёт release-архив на Callista и атомарно переключает рабочую версию после успешной сборки. Для workflow нужны секреты `VDS_HOST`, `VDS_SSH_KEY` и `VDS_KNOWN_HOSTS`. Пользователь `selfcheck-deploy` может менять только каталог приложения и перезапускать принадлежащий ему Node.js-процесс; root-доступ и sudo в GitHub Actions не передаются.
+Deploy Contabo проверяет сайт, отправляет архив на `77.216.153.10` и сверяет опубликованную главную с собранной версией. Workflow подключается от имени `selfcheck-deploy` и запускает `/home/selfcheck-deploy/bin/deploy-selfcheck`. На Contabo администратор должен подтвердить этот путь и предоставить пользователю доступ к каталогу релизов. Репозиторий использует секреты `CONTABO_SSH_KEY` (закрытый ключ деплоя) и `CONTABO_KNOWN_HOSTS` (строка ключа Contabo, сверенная с сервером).
 
 При сборке скрипт `prepare-pages.sh` автоматически добавляет префикс `/self-check-pro-site` к путям статики и ссылкам — иначе на адресе `https://mailigors.github.io/self-check-pro-site/` CSS и картинки отдают 404. Для своего домена в корне (`selfcheck.pro`) задайте `BASE_PATH=/` при сборке.
 
