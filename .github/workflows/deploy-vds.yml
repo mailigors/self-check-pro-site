@@ -1,4 +1,4 @@
-name: Deploy VDS
+name: Deploy Contabo
 
 on:
   push:
@@ -12,8 +12,10 @@ concurrency:
 
 jobs:
   deploy:
-    name: Callista production
+    name: Contabo production
     runs-on: ubuntu-latest
+    env:
+      CONTABO_HOST: 77.216.153.10
 
     steps:
       - name: Checkout
@@ -31,17 +33,31 @@ jobs:
 
       - name: Настройка SSH
         env:
-          VDS_SSH_KEY: ${{ secrets.VDS_SSH_KEY }}
-          VDS_KNOWN_HOSTS: ${{ secrets.VDS_KNOWN_HOSTS }}
+          CONTABO_SSH_KEY: ${{ secrets.CONTABO_SSH_KEY }}
+          CONTABO_KNOWN_HOSTS: ${{ secrets.CONTABO_KNOWN_HOSTS }}
         run: |
+          if [[ -z "$CONTABO_SSH_KEY" || -z "$CONTABO_KNOWN_HOSTS" ]]; then
+            echo "::error::Set CONTABO_SSH_KEY and CONTABO_KNOWN_HOSTS in GitHub Actions secrets"
+            exit 1
+          fi
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$VDS_SSH_KEY" > ~/.ssh/selfcheck-deploy
-          printf '%s\n' "$VDS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$CONTABO_SSH_KEY" > ~/.ssh/selfcheck-deploy
+          printf '%s\n' "$CONTABO_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/selfcheck-deploy ~/.ssh/known_hosts
 
-      - name: Публикация на Callista
-        env:
-          VDS_HOST: ${{ secrets.VDS_HOST }}
+      - name: Публикация на Contabo
         run: |
-          scp -i ~/.ssh/selfcheck-deploy /tmp/selfcheck-pro-deploy.tgz "selfcheck-deploy@$VDS_HOST:/tmp/selfcheck-pro-deploy.tgz"
-          ssh -i ~/.ssh/selfcheck-deploy "selfcheck-deploy@$VDS_HOST" /home/selfcheck-deploy/bin/deploy-selfcheck
+          ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/selfcheck-deploy)
+          target="selfcheck-deploy@$CONTABO_HOST"
+          scp "${ssh_options[@]}" /tmp/selfcheck-pro-deploy.tgz "$target:/tmp/selfcheck-pro-deploy.tgz"
+          ssh "${ssh_options[@]}" "$target" /home/selfcheck-deploy/bin/deploy-selfcheck
+
+      - name: Проверка опубликованной версии
+        run: |
+          curl --fail --silent --show-error --max-time 20 --retry 2 \
+            -H 'Cache-Control: no-cache' \
+            "https://selfcheck.pro/?release=$GITHUB_SHA" -o /tmp/selfcheck-live-index.html
+          if ! cmp -s dist/index.html /tmp/selfcheck-live-index.html; then
+            echo "::error::selfcheck.pro is not serving the deployed build"
+            exit 1
+          fi
