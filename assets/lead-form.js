@@ -7,6 +7,7 @@
     name: 'Enter your name.',
     phone: 'Enter a valid international phone number.',
     email: 'Enter an email in the format name@example.com.',
+    emailAlphabet: 'Use Latin letters in your email address, for example name@example.com.',
     sending: 'Sending…',
     success: 'Request sent. We will contact you within one business day.',
     error: 'We could not confirm delivery. Your data remains in the form. Try again later or email hello@selfcheck.pro.',
@@ -15,6 +16,7 @@
     name: 'Укажите имя.',
     phone: 'Введите номер полностью: +7 (XXX) XXX-XX-XX.',
     email: 'Введите email в формате name@example.com.',
+    emailAlphabet: 'Используйте латиницу в адресе почты, например name@example.com.',
     sending: 'Отправляем…',
     success: 'Заявка отправлена. Свяжемся в течение рабочего дня.',
     error: 'Не удалось подтвердить отправку. Данные сохранены в форме. Попробуйте позже или напишите на hello@selfcheck.pro.',
@@ -70,10 +72,29 @@
   phoneField.addEventListener('blur', () => {
     if (!internationalPhone && phoneField.value.replace(/\D/g, '').length <= 1) phoneField.value = '';
   });
+  const emailError = document.createElement('span');
+  emailError.id = 'lead-email-error';
+  emailError.className = 'email-error';
+  emailError.setAttribute('aria-live', 'polite');
+  emailField.setAttribute('aria-describedby', emailError.id);
+  emailField.after(emailError);
+  const validateEmail = (checkFormat = false) => {
+    const email = emailField.value.trim();
+    let message = '';
+    if (/[^\x21-\x7E]/.test(email)) message = copy.emailAlphabet;
+    else if (checkFormat && email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) message = copy.email;
+    emailField.setCustomValidity(message);
+    if (message) emailField.setAttribute('aria-invalid', 'true');
+    else emailField.removeAttribute('aria-invalid');
+    emailError.textContent = message;
+    return email;
+  };
   emailField.addEventListener('input', () => {
     emailField.value = emailField.value.replace(/\s/g, '').slice(0, 30);
-    emailField.setCustomValidity('');
+    validateEmail();
   });
+  emailField.addEventListener('change', () => validateEmail());
+  validateEmail();
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
@@ -93,8 +114,7 @@
     phoneField.setCustomValidity(internationalPhone
       ? (internationalPhone.isValidNumber() ? '' : copy.phone)
       : (digits.length === 11 && digits.startsWith('7') ? '' : copy.phone));
-    const email = emailField.value.trim();
-    emailField.setCustomValidity(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? '' : copy.email);
+    const email = validateEmail(true);
     if (!form.reportValidity()) return;
     const button = form.querySelector('button');
     const label = button.textContent;
